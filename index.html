@@ -1,0 +1,2850 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>饮品日历 · Drink Log</title>
+
+  <!-- 手机“伪原生 App”配置（添加到主屏幕后全屏运行） -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="饮品日历" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#F7F8FA" />
+
+  <!-- 内联 SVG Favicon（零外链） -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234E876A'/%3E%3Cpath d='M20 22h24l-2.6 24.5A4 4 0 0137.4 50H26.6a4 4 0 01-4-3.5L20 22z' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cpath d='M18 22h28M34 22l4-10M25 32h14' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <style>
+    /* =========================================================================
+       1. 设计系统变量与基础重置（100% 纯原生 CSS）
+       ========================================================================= */
+    :root {
+      --bg: #F7F8FA;
+      --surface: #FFFFFF;
+      --surface-soft: #F3F5F7;
+      --border: #E8ECEF;
+      --border-light: #F1F3F5;
+      --text-main: #1F2937;
+      --text-sub: #6B7280;
+      --text-muted: #9CA3AF;
+
+      /* 低饱和度抹茶绿 / 鼠尾草绿主题 */
+      --accent: #4E876A;
+      --accent-hover: #3F7157;
+      --accent-soft: #EDF5F0;
+      --accent-border: #CFE3D7;
+
+      /* 评分与状态色 */
+      --gold-bg: #FEF6E4;
+      --gold-text: #B47409;
+      --low-bg: #FDEEEE;
+      --low-text: #C94A4A;
+      --danger: #DC4C4C;
+      --danger-bg: #FEF2F2;
+
+      --radius-xl: 22px;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-card: 0 2px 12px rgba(17, 24, 39, 0.04);
+      --shadow-float: 0 8px 24px rgba(78, 135, 106, 0.32);
+      --shadow-modal: 0 20px 50px rgba(17, 24, 39, 0.18);
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    body.modal-open {
+      overflow: hidden;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+      outline: none;
+    }
+
+    button {
+      border: none;
+      background: none;
+      cursor: pointer;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    /* =========================================================================
+       2. 主布局与顶部导航栏
+       ========================================================================= */
+    .app-container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(96px + env(safe-area-inset-bottom));
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: var(--accent);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(78, 135, 106, 0.22);
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+    }
+
+    /* 视图切换胶囊 */
+    .view-switch {
+      display: inline-flex;
+      background: #E9EDF0;
+      padding: 3px;
+      border-radius: 999px;
+      gap: 2px;
+    }
+
+    .view-switch-btn {
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+      transition: all 0.2s ease;
+    }
+
+    .view-switch-btn.active {
+      background: var(--surface);
+      color: var(--text-main);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-card);
+      transition: all 0.16s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:active {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+    }
+
+    /* =========================================================================
+       3. 通用卡片与本月小结
+       ========================================================================= */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius-xl);
+      padding: 16px;
+      border: 1px solid rgba(0, 0, 0, 0.03);
+      box-shadow: var(--shadow-card);
+      margin-bottom: 14px;
+    }
+
+    .month-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .month-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .month-arrow {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+
+    .month-arrow:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .month-label {
+      font-size: 16px;
+      font-weight: 700;
+      min-width: 108px;
+      text-align: center;
+      letter-spacing: -0.01em;
+    }
+
+    .btn-today {
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+
+    .btn-today:hover {
+      background: #E0EFE6;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border-radius: 14px;
+      padding: 11px 8px;
+      text-align: center;
+      min-width: 0;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-weight: 500;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stat-value .unit {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-left: 2px;
+    }
+
+    .stat-value.brand {
+      font-size: 14px;
+      color: var(--accent);
+      padding-top: 2px;
+    }
+
+    /* =========================================================================
+       4. 日历网格与“几页纸重叠”拍立得缩略图
+       ========================================================================= */
+    .weekday-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .weekday-cell {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
+
+    .weekday-cell.weekend {
+      color: rgba(78, 135, 106, 0.78);
+    }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .cal-cell {
+      position: relative;
+      aspect-ratio: 3 / 4;
+      border-radius: 13px;
+      padding: 4px;
+      background: #F8F9FB;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 0.16s ease, transform 0.12s ease;
+    }
+
+    .cal-cell:hover {
+      background: var(--accent-soft);
+    }
+
+    .cal-cell:active {
+      transform: scale(0.97);
+    }
+
+    .cal-cell.is-today {
+      background: var(--accent-soft);
+      box-shadow: inset 0 0 0 1.5px rgba(78, 135, 106, 0.55);
+    }
+
+    .cal-cell.empty {
+      background: transparent;
+      pointer-events: none;
+    }
+
+    .cal-day-num {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 0 2px;
+      z-index: 5;
+    }
+
+    .cal-day-num span {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+      line-height: 1;
+    }
+
+    .cal-cell.is-today .cal-day-num span {
+      background: var(--accent);
+      color: #fff;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 10.5px;
+    }
+
+    /* 多杯重叠纸张容器 */
+    .thumb-stage {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      margin-top: 3px;
+      min-height: 0;
+    }
+
+    .paper-layer {
+      position: absolute;
+      inset: 2px;
+      background: #FFFFFF;
+      border-radius: 8px;
+      border: 1px solid rgba(0, 0, 0, 0.07);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.06);
+    }
+
+    .paper-back-1 {
+      transform: rotate(6deg) translate(2px, 1px);
+      z-index: 1;
+    }
+
+    .paper-back-2 {
+      transform: rotate(-7deg) translate(-2px, 1px);
+      z-index: 0;
+    }
+
+    .paper-front {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #FFFFFF;
+      padding: 2px;
+      border-radius: 8px;
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+      z-index: 2;
+      overflow: hidden;
+    }
+
+    .paper-front img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+
+    .paper-emoji-card {
+      width: 100%;
+      height: 100%;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2px;
+    }
+
+    .paper-emoji-card .emoji {
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .paper-emoji-card .mini-name {
+      display: none;
+      font-size: 9px;
+      font-weight: 600;
+      margin-top: 2px;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .count-badge {
+      position: absolute;
+      top: -5px;
+      right: -4px;
+      z-index: 10;
+      background: var(--accent);
+      color: #fff;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1.5px 5px;
+      border-radius: 999px;
+      border: 1.5px solid #fff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.14);
+      line-height: 1.1;
+    }
+
+    /* 空白提示与底部示例按钮 */
+    .cal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+      padding: 0 4px;
+      gap: 10px;
+    }
+
+    .cal-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .btn-sample {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      transition: opacity 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-sample:hover {
+      opacity: 0.82;
+    }
+
+    /* =========================================================================
+       5. 红黑榜 / 筛选列表视图
+       ========================================================================= */
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .filter-select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-main);
+    }
+
+    .sort-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .sort-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg);
+      color: var(--text-sub);
+      border: 1px solid transparent;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+
+    .sort-pill.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .rank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .drink-item-card {
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 12px;
+      border: 1px solid rgba(0, 0, 0, 0.04);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.15s ease;
+    }
+
+    .drink-item-card.clickable {
+      cursor: pointer;
+    }
+
+    .drink-item-card.clickable:active {
+      transform: scale(0.99);
+    }
+
+    .drink-row {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .drink-thumb {
+      width: 74px;
+      height: 74px;
+      border-radius: 13px;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid var(--border-light);
+    }
+
+    .drink-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .drink-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .drink-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .drink-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    .score-pill {
+      flex-shrink: 0;
+      padding: 3px 8px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 1px;
+    }
+
+    .score-pill .max {
+      font-size: 10px;
+      font-weight: 500;
+      opacity: 0.75;
+    }
+
+    .score-high { background: var(--accent-soft); color: var(--accent); }
+    .score-mid  { background: var(--gold-bg); color: var(--gold-text); }
+    .score-low  { background: var(--low-bg); color: var(--low-text); }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+
+    .mini-tag {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface-soft);
+      color: var(--text-sub);
+    }
+
+    .mini-tag.brand { background: var(--accent-soft); color: var(--accent-hover); font-weight: 600; }
+    .mini-tag.ice   { background: #EEF6FC; color: #2B6CB0; }
+    .mini-tag.sugar { background: #FEF6E7; color: #A66312; }
+
+    .drink-meta-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .drink-meta-line .price {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .drink-review-box {
+      background: var(--bg);
+      border-radius: 11px;
+      padding: 9px 11px;
+      font-size: 12.5px;
+      color: var(--text-sub);
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .drink-card-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-light);
+    }
+
+    .text-action-btn {
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .text-action-btn:hover { background: var(--accent-soft); color: var(--accent); }
+    .text-action-btn.danger:hover { background: var(--danger-bg); color: var(--danger); }
+
+    .empty-state {
+      text-align: center;
+      padding: 44px 16px;
+      color: var(--text-muted);
+    }
+
+    .empty-state .emoji {
+      font-size: 36px;
+      margin-bottom: 8px;
+    }
+
+    .empty-state p {
+      font-size: 13px;
+    }
+
+    /* =========================================================================
+       6. 悬浮加号按钮 (FAB)
+       ========================================================================= */
+    .fab {
+      position: fixed;
+      right: 20px;
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-float);
+      z-index: 30;
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+
+    .fab:hover { background: var(--accent-hover); }
+    .fab:active { transform: scale(0.93); }
+
+    /* =========================================================================
+       7. 弹窗系统（抽屉 / 居中模态框）
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.42);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      z-index: 50;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      animation: fadeIn 0.18s ease-out;
+    }
+
+    .modal-backdrop.center {
+      align-items: center;
+      padding: 16px;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      background: var(--surface);
+      border-radius: 24px 24px 0 0;
+      box-shadow: var(--shadow-modal);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .modal-backdrop.center .modal-panel {
+      border-radius: 24px;
+      max-width: 360px;
+    }
+
+    .modal-header {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .modal-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .btn-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--surface-soft);
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      flex: 1;
+    }
+
+    .modal-footer {
+      padding: 12px 18px calc(14px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border-light);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 13px;
+      border-radius: 14px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s, transform 0.12s;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:active { transform: scale(0.99); }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 11px;
+      border-radius: 12px;
+      background: var(--surface-soft);
+      color: var(--text-main);
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    /* =========================================================================
+       8. 表单样式（高频第一屏 + 折叠选填栏）
+       ========================================================================= */
+    .form-section {
+      margin-bottom: 16px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+    }
+
+    .form-label .req { color: var(--danger); }
+
+    .form-input, .form-textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 14px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .form-input:focus, .form-textarea:focus {
+      border-color: var(--accent);
+      background: #fff;
+    }
+
+    .form-textarea {
+      resize: none;
+      line-height: 1.5;
+    }
+
+    .top-form-row {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+
+    .photo-picker {
+      width: 96px;
+      height: 96px;
+      border-radius: 16px;
+      border: 1.5px dashed #CFD6DD;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+      position: relative;
+      flex-shrink: 0;
+      transition: border-color 0.15s;
+    }
+
+    .photo-picker:hover { border-color: var(--accent); }
+
+    .photo-picker img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .photo-placeholder {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 10.5px;
+      padding: 6px;
+    }
+
+    .photo-placeholder svg {
+      margin: 0 auto 4px;
+      display: block;
+    }
+
+    .btn-clear-photo {
+      display: block;
+      width: 96px;
+      text-align: center;
+      margin-top: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--danger);
+    }
+
+    .chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      padding: 6px 11px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--bg);
+      color: var(--text-sub);
+      border: 1px solid transparent;
+      transition: all 0.14s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .chip.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .chip.custom-brand {
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+      border-color: var(--accent-border);
+    }
+
+    .chip.custom-brand.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .sub-box {
+      background: var(--bg);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      margin-bottom: 16px;
+    }
+
+    .sub-box .chip {
+      background: #fff;
+      border-color: var(--border);
+    }
+
+    .sub-box .chip.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* 评分滑块卡片 */
+    .rating-card {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    .rating-top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .rating-desc {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--accent-hover);
+      margin-top: 2px;
+    }
+
+    .rating-num {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rating-num span {
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0.7;
+      margin-left: 2px;
+    }
+
+    input[type="range"].score-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #D6E6DC;
+      cursor: pointer;
+    }
+
+    input[type="range"].score-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid #fff;
+      box-shadow: 0 2px 8px rgba(78, 135, 106, 0.35);
+    }
+
+    input[type="range"].score-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid #fff;
+      box-shadow: 0 2px 8px rgba(78, 135, 106, 0.35);
+    }
+
+    .slider-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* 折叠选填栏 */
+    .collapsible-toggle {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 13px;
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      color: var(--text-sub);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.15s;
+    }
+
+    .collapsible-toggle:hover {
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .collapsible-content {
+      display: none;
+      margin-top: 12px;
+      padding-top: 4px;
+    }
+
+    .collapsible-content.open {
+      display: block;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    /* =========================================================================
+       9. 海报预览与 Toast / 确认框
+       ========================================================================= */
+    .poster-preview-wrap {
+      background: var(--bg);
+      border-radius: 16px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .poster-preview-img {
+      width: 100%;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+    }
+
+    .poster-tip {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      top: calc(16px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translate(-50%, -12px);
+      background: rgba(31, 41, 55, 0.92);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 9px 16px;
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 100;
+      transition: all 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .hidden { display: none !important; }
+
+    /* =========================================================================
+       10. 桌面端与大屏适配
+       ========================================================================= */
+    @media (min-width: 560px) {
+      .app-container {
+        padding-top: 24px;
+      }
+      .calendar-grid {
+        gap: 9px;
+      }
+      .cal-cell {
+        aspect-ratio: 1 / 1;
+        padding: 6px;
+      }
+      .paper-emoji-card .mini-name {
+        display: block;
+      }
+      .modal-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+      .modal-panel {
+        border-radius: 24px;
+        max-height: 88vh;
+      }
+      .modal-footer {
+        padding-bottom: 14px;
+      }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- ==================== 顶部栏 ==================== -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 8h12l-1.2 11.2A2 2 0 0114.8 21H9.2a2 2 0 01-2-1.8L6 8z" />
+            <path d="M5 8h14M13 8l1.6-5M9.5 13h5" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">饮品日历</div>
+          <div class="brand-sub">DRINK LOG</div>
+        </div>
+      </div>
+
+      <!-- 视图切换胶囊 -->
+      <div class="view-switch" role="tablist">
+        <button id="tabCalendar" class="view-switch-btn active" role="tab" aria-selected="true">日历</button>
+        <button id="tabList" class="view-switch-btn" role="tab" aria-selected="false">红黑榜</button>
+      </div>
+
+      <!-- 右侧功能图标 -->
+      <div class="top-actions">
+        <button id="btnPoster" class="icon-btn" title="生成本月饮品海报" aria-label="生成本月饮品海报">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <path d="M21 15l-5-5L5 21" />
+          </svg>
+        </button>
+        <button id="btnBackupMenu" class="icon-btn" title="备份与恢复" aria-label="备份与恢复">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== 视图 1：日历视图 ==================== -->
+    <main id="calendarView">
+      <!-- 本月小结卡片 -->
+      <section class="card">
+        <div class="month-header">
+          <div class="month-nav">
+            <button id="btnPrevMonth" class="month-arrow" aria-label="上个月">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <h2 id="monthLabel" class="month-label">2026年 12月</h2>
+            <button id="btnNextMonth" class="month-arrow" aria-label="下个月">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+          </div>
+          <button id="btnToday" class="btn-today">回到今天</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">本月杯数</div>
+            <div class="stat-value"><span id="statCups">0</span><span class="unit">杯</span></div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">本月花费</div>
+            <div class="stat-value"><span class="unit" style="margin-right:2px;color:var(--accent);">¥</span><span id="statCost">0</span></div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">最常喝品牌</div>
+            <div id="statTopBrand" class="stat-value brand">—</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 月视图日历卡片 -->
+      <section class="card" style="padding: 14px 10px 14px;">
+        <div class="weekday-row">
+          <div class="weekday-cell">一</div>
+          <div class="weekday-cell">二</div>
+          <div class="weekday-cell">三</div>
+          <div class="weekday-cell">四</div>
+          <div class="weekday-cell">五</div>
+          <div class="weekday-cell weekend">六</div>
+          <div class="weekday-cell weekend">日</div>
+        </div>
+        <div id="calendarGrid" class="calendar-grid"></div>
+      </section>
+
+      <!-- 日历底部提示与空白状态示例按钮 -->
+      <div class="cal-footer">
+        <span class="cal-hint">点击日期查看或记录 · 本地大容量存储</span>
+        <button id="btnFillSample" class="btn-sample hidden">填入示例看看效果</button>
+      </div>
+    </main>
+
+    <!-- ==================== 视图 2：红黑榜 / 筛选列表 ==================== -->
+    <main id="listView" class="hidden">
+      <section class="card" style="padding: 14px;">
+        <div class="filter-bar">
+          <select id="filterBrand" class="filter-select" aria-label="按品牌筛选">
+            <option value="">全部品牌</option>
+          </select>
+          <select id="filterCategory" class="filter-select" aria-label="按品类筛选">
+            <option value="">全部品类</option>
+          </select>
+        </div>
+        <div class="sort-pills">
+          <button class="sort-pill active" data-sort="rating-desc">红榜 · 评分高到低</button>
+          <button class="sort-pill" data-sort="rating-asc">黑榜 · 评分低到高</button>
+          <button class="sort-pill" data-sort="date-desc">最新日期</button>
+        </div>
+      </section>
+
+      <div id="rankList" class="rank-list"></div>
+    </main>
+  </div>
+
+  <!-- 悬浮加号按钮 -->
+  <button id="fabAdd" class="fab" aria-label="记录一杯新饮品">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </svg>
+  </button>
+
+  <!-- ==================== 弹窗 1：当日饮品详情 ==================== -->
+  <div id="dayDetailModal" class="modal-backdrop">
+    <div class="modal-panel" style="background: var(--bg);">
+      <div class="modal-header" style="background: var(--surface);">
+        <div>
+          <div id="detailDateTitle" class="modal-title">2026年12月23日</div>
+          <div id="detailDateSub" class="modal-sub">共记录了 2 杯</div>
+        </div>
+        <button id="btnCloseDetail" class="btn-close" aria-label="关闭">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div id="detailList" class="modal-body" style="display:flex;flex-direction:column;gap:10px;"></div>
+      <div class="modal-footer">
+        <button id="btnAddForDay" class="btn-primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          再记一杯
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 2：新增 / 编辑饮品表单 ==================== -->
+  <div id="formModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div id="formModalTitle" class="modal-title">记录一杯新饮品</div>
+        <button id="btnCloseForm" class="btn-close" aria-label="关闭">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="drinkForm" class="modal-body">
+        <input type="hidden" id="editDrinkId" value="" />
+
+        <!-- 第一屏：照片 + 日期 + 名称 -->
+        <div class="top-form-row">
+          <div>
+            <label class="form-label">饮品照片</label>
+            <div id="photoPicker" class="photo-picker">
+              <img id="photoPreview" class="hidden" src="" alt="预览" />
+              <div id="photoPlaceholder" class="photo-placeholder">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" />
+                  <circle cx="12" cy="13" r="4" />
+                </svg>
+                拍照 / 相册
+              </div>
+              <input type="file" id="photoInput" accept="image/*" class="hidden" />
+            </div>
+            <button type="button" id="btnClearPhoto" class="btn-clear-photo hidden">移除照片</button>
+          </div>
+
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <label for="inputDate" class="form-label">饮用日期</label>
+              <input type="date" id="inputDate" class="form-input" required />
+            </div>
+            <div>
+              <label for="inputName" class="form-label">饮品名称 <span class="req">*</span></label>
+              <input type="text" id="inputName" class="form-input" placeholder="如：伯牙绝弦、生椰拿铁" required />
+            </div>
+          </div>
+        </div>
+
+        <!-- 品牌（自定义输入 + 快捷标签，自动记住新品牌） -->
+        <div class="form-section">
+          <label for="inputBrand" class="form-label">品牌</label>
+          <input type="text" id="inputBrand" class="form-input" placeholder="点选下方标签，或输入新品牌自动记住" style="margin-bottom:8px;" />
+          <div id="brandChips" class="chips-wrap"></div>
+        </div>
+
+        <!-- 品类 -->
+        <div class="form-section">
+          <label class="form-label">品类</label>
+          <div id="categoryChips" class="chips-wrap"></div>
+        </div>
+
+        <!-- 冰度 & 甜度 -->
+        <div class="sub-box">
+          <div>
+            <label class="form-label" style="margin-bottom:6px;">冰度 <span style="font-weight:400;color:var(--text-muted);">(可选)</span></label>
+            <div id="iceChips" class="chips-wrap"></div>
+          </div>
+          <div>
+            <label class="form-label" style="margin-bottom:6px;">甜度 <span style="font-weight:400;color:var(--text-muted);">(可选)</span></label>
+            <div id="sugarChips" class="chips-wrap"></div>
+          </div>
+        </div>
+
+        <!-- 好喝程度打分（0-10，步进0.5） -->
+        <div class="rating-card">
+          <div class="rating-top">
+            <div>
+              <label for="inputRating" class="form-label" style="color:var(--accent-hover);margin-bottom:0;">好喝程度</label>
+              <div id="ratingDesc" class="rating-desc">✨ 很好喝，会回购</div>
+            </div>
+            <div class="rating-num"><strong id="ratingVal">8.5</strong><span>/10</span></div>
+          </div>
+          <input type="range" id="inputRating" class="score-slider" min="0" max="10" step="0.5" value="8.5" />
+          <div class="slider-scale">
+            <span>0 踩雷</span>
+            <span>5 一般</span>
+            <span>10 封神</span>
+          </div>
+        </div>
+
+        <!-- 默认收起的折叠栏：价格 / 热量 / 评价 -->
+        <button type="button" id="btnToggleExtra" class="collapsible-toggle">
+          <span>+ 补充价格 / 热量 / 评价（选填）</span>
+          <svg id="extraArrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform 0.2s;">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+
+        <div id="extraFields" class="collapsible-content">
+          <div class="two-col">
+            <div>
+              <label for="inputPrice" class="form-label">价格 (元)</label>
+              <input type="number" id="inputPrice" class="form-input" min="0" step="0.1" placeholder="如 18" />
+            </div>
+            <div>
+              <label for="inputCalories" class="form-label">热量 (kcal)</label>
+              <input type="number" id="inputCalories" class="form-input" min="0" step="1" placeholder="如 240" />
+            </div>
+          </div>
+          <div>
+            <label for="inputReview" class="form-label">口感与评价</label>
+            <textarea id="inputReview" class="form-textarea" rows="3" placeholder="记录味道、配料，或下次怎么点更好喝..."></textarea>
+          </div>
+        </div>
+      </form>
+
+      <div class="modal-footer">
+        <button type="submit" form="drinkForm" class="btn-primary">保存记录</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 3：备份与恢复菜单 ==================== -->
+  <div id="backupModal" class="modal-backdrop center">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div class="modal-title">数据备份与恢复</div>
+        <button id="btnCloseBackup" class="btn-close" aria-label="关闭">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <p style="font-size:12.5px;color:var(--text-sub);line-height:1.55;">
+          所有记录均保存在本设备的 IndexedDB 大容量数据库中。建议定期导出 JSON 备份，换设备或清理浏览器缓存时可一键恢复。
+        </p>
+        <button id="btnExportJson" class="btn-primary">导出 JSON 备份文件</button>
+        <button id="btnImportJson" class="btn-secondary">从 JSON 备份恢复</button>
+        <input type="file" id="importFileInput" accept="application/json" class="hidden" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 4：月度饮品海报预览 ==================== -->
+  <div id="posterModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div class="modal-title">月度饮品海报</div>
+        <button id="btnClosePoster" class="btn-close" aria-label="关闭">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="poster-preview-wrap">
+          <img id="posterImg" class="poster-preview-img" src="" alt="月度饮品海报" />
+          <p class="poster-tip">手机用户也可直接长按上方图片保存到相册</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnDownloadPoster" class="btn-primary">保存图片 (PNG)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 5：自定义确认框 ==================== -->
+  <div id="confirmModal" class="modal-backdrop center" style="z-index:70;">
+    <div class="modal-panel" style="padding: 20px; text-align: center;">
+      <div id="confirmTitle" style="font-size:16px;font-weight:700;margin-bottom:6px;">确认操作</div>
+      <p id="confirmMsg" style="font-size:13px;color:var(--text-sub);margin-bottom:18px;line-height:1.5;">确定要执行此操作吗？</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <button id="btnConfirmCancel" class="btn-secondary">取消</button>
+        <button id="btnConfirmOk" class="btn-primary" style="background:var(--danger);">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 轻提示 -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 常量配置与默认标签
+    // =========================================================================
+    const DB_NAME = 'DrinkLogDB_v1';
+    const DB_VERSION = 1;
+    const STORE_DRINKS = 'drinks';
+    const STORE_META = 'meta';
+
+    const CATEGORIES = [
+      { name: '奶茶/轻乳茶', emoji: '🧋', bg1: '#FEF5E7', bg2: '#FDE4C3', color: '#9A5B13' },
+      { name: '咖啡',       emoji: '☕', bg1: '#F5EFEA', bg2: '#E5D3C3', color: '#6E472B' },
+      { name: '果茶',       emoji: '🍑', bg1: '#FFF0F3', bg2: '#FFD6DF', color: '#B03A5B' },
+      { name: '瓶装饮料',   emoji: '🧴', bg1: '#EEF7FF', bg2: '#D4EBFF', color: '#1E6091' },
+      { name: '纯茶',       emoji: '🍵', bg1: '#EDF7F1', bg2: '#CEEBD9', color: '#2D6A4F' },
+      { name: '气泡水/汽水', emoji: '🫧', bg1: '#ECFAFD', bg2: '#C9EFF8', color: '#0E7490' },
+      { name: '酸奶/乳制品', emoji: '🥛', bg1: '#F1F3FA', bg2: '#DFE4F5', color: '#434C8A' },
+      { name: '微醺/酒类',  emoji: '🍸', bg1: '#F6EFFB', bg2: '#E7D5F7', color: '#6B3FA0' },
+      { name: '其他',       emoji: '🥤', bg1: '#F3F4F6', bg2: '#E5E7EB', color: '#4B5563' }
+    ];
+
+    const DEFAULT_BRANDS = [
+      '喜茶', '霸王茶姬', '瑞幸', '星巴克', '茶百道', '蜜雪冰城',
+      '奈雪的茶', '古茗', 'Manner', '元气森林', '农夫山泉', '自制'
+    ];
+
+    const ICE_OPTIONS = ['正常冰', '少冰', '去冰', '常温', '热饮'];
+    const SUGAR_OPTIONS = ['全糖', '七分糖', '五分糖', '三分糖', '不另外加糖'];
+
+    // =========================================================================
+    // 2. 应用状态
+    // =========================================================================
+    let db = null;
+    let drinks = [];
+    let customBrands = [];
+
+    const todayObj = new Date();
+    let viewYear = todayObj.getFullYear();
+    let viewMonth = todayObj.getMonth(); // 0 - 11
+    let currentView = 'calendar'; // 'calendar' | 'list'
+    let listSort = 'rating-desc'; // 'rating-desc' | 'rating-asc' | 'date-desc'
+    let activeDetailDate = '';
+    let latestPosterDataUrl = '';
+    let confirmAction = null;
+
+    const formState = {
+      category: '奶茶/轻乳茶',
+      ice: '',
+      sugar: '',
+      photo: ''
+    };
+
+    // =========================================================================
+    // 3. 手机主屏幕图标注入（Canvas 生成圆角 PNG -> apple-touch-icon）
+    // =========================================================================
+    function injectAppleTouchIcon() {
+      try {
+        const size = 180;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+
+        // 抹茶绿圆角底
+        ctx.fillStyle = '#4E876A';
+        drawRoundRect(ctx, 0, 0, size, size, 40);
+        ctx.fill();
+
+        // 柔和光泽圆
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.beginPath();
+        ctx.arc(140, 40, 68, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 极简杯子图形
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        ctx.beginPath();
+        ctx.moveTo(56, 66);
+        ctx.lineTo(124, 66);
+        ctx.lineTo(116, 134);
+        ctx.quadraticCurveTo(115, 142, 106, 142);
+        ctx.lineTo(74, 142);
+        ctx.quadraticCurveTo(65, 142, 64, 134);
+        ctx.closePath();
+        ctx.stroke();
+
+        // 杯盖与吸管
+        ctx.beginPath();
+        ctx.moveTo(48, 66);
+        ctx.lineTo(132, 66);
+        ctx.moveTo(96, 66);
+        ctx.lineTo(108, 36);
+        ctx.moveTo(72, 96);
+        ctx.lineTo(108, 96);
+        ctx.stroke();
+
+        const link = document.createElement('link');
+        link.rel = 'apple-touch-icon';
+        link.href = c.toDataURL('image/png');
+        document.head.appendChild(link);
+      } catch (e) {
+        console.warn('图标生成跳过:', e);
+      }
+    }
+
+    // =========================================================================
+    // 4. IndexedDB 大容量持久化封装
+    // =========================================================================
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_DRINKS)) {
+            database.createObjectStore(STORE_DRINKS, { keyPath: 'id' });
+          }
+          if (!database.objectStoreNames.contains(STORE_META)) {
+            database.createObjectStore(STORE_META, { keyPath: 'key' });
+          }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGetAllDrinks() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_DRINKS, 'readonly');
+        const req = tx.objectStore(STORE_DRINKS).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbPutDrink(record) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_DRINKS, 'readwrite');
+        tx.objectStore(STORE_DRINKS).put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function dbDeleteDrink(id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_DRINKS, 'readwrite');
+        tx.objectStore(STORE_DRINKS).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function dbReplaceAllDrinks(list) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_DRINKS, 'readwrite');
+        const store = tx.objectStore(STORE_DRINKS);
+        store.clear();
+        list.forEach(item => store.put(item));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function dbGetMeta(key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_META, 'readonly');
+        const req = tx.objectStore(STORE_META).get(key);
+        req.onsuccess = () => resolve(req.result ? req.result.value : null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbPutMeta(key, value) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_META, 'readwrite');
+        tx.objectStore(STORE_META).put({ key, value });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function loadAllData() {
+      const [allDrinks, savedBrands] = await Promise.all([
+        dbGetAllDrinks(),
+        dbGetMeta('customBrands')
+      ]);
+      drinks = allDrinks.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      customBrands = Array.isArray(savedBrands) ? savedBrands : [];
+    }
+
+    // =========================================================================
+    // 5. 通用工具函数
+    // =========================================================================
+    function formatDateKey(y, mIndex, d) {
+      return `${y}-${String(mIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+
+    function getTodayKey() {
+      return formatDateKey(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate());
+    }
+
+    function getCategoryMeta(name) {
+      return CATEGORIES.find(c => c.name === name) || CATEGORIES[CATEGORIES.length - 1];
+    }
+
+    function getRatingDesc(score) {
+      const s = Number(score);
+      if (s >= 9.5) return '🏆 封神之作，无限回购';
+      if (s >= 8.5) return '✨ 非常好喝，强烈推荐';
+      if (s >= 7.0) return '👍 挺不错，日常会点';
+      if (s >= 5.0) return '😐 中规中矩，解渴还行';
+      if (s >= 3.0) return '😕 不太合胃口';
+      return '💣 彻底踩雷，下次避坑';
+    }
+
+    function getScoreClass(score) {
+      const s = Number(score);
+      if (s >= 8.5) return 'score-high';
+      if (s >= 6.5) return 'score-mid';
+      return 'score-low';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function syncBodyScrollLock() {
+      const anyOpen = document.querySelectorAll('.modal-backdrop.open').length > 0;
+      document.body.classList.toggle('modal-open', anyOpen);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+      syncBodyScrollLock();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+      syncBodyScrollLock();
+    }
+
+    function openConfirm(title, msg, okText, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMsg').textContent = msg;
+      document.getElementById('btnConfirmOk').textContent = okText || '确定';
+      confirmAction = onOk;
+      openModal('confirmModal');
+    }
+
+    // 图片 Canvas 自动压缩（最长边 600px，JPEG 0.78）
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const MAX = 600;
+            let w = img.width;
+            let h = img.height;
+            if (w > h && w > MAX) {
+              h = Math.round((h * MAX) / w);
+              w = MAX;
+            } else if (h >= w && h > MAX) {
+              w = Math.round((w * MAX) / h);
+              h = MAX;
+            }
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', 0.78));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // 生成内联示例图（用于用户主动点击“填入示例看看效果”）
+    function createSampleImg(c1, c2, emoji, title) {
+      const c = document.createElement('canvas');
+      c.width = 360;
+      c.height = 360;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 360, 360);
+      grad.addColorStop(0, c1);
+      grad.addColorStop(1, c2);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 360, 360);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.arc(180, 152, 82, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = '92px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(emoji, 180, 158);
+
+      ctx.fillStyle = 'rgba(31,41,55,0.78)';
+      ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(title, 180, 290);
+      return c.toDataURL('image/jpeg', 0.82);
+    }
+
+    // =========================================================================
+    // 6. 渲染：日历视图 + 本月小结
+    // =========================================================================
+    function renderAll() {
+      renderStats();
+      renderCalendar();
+      renderListFilters();
+      renderRankList();
+
+      // 仅当完全无记录时显示“填入示例看看效果”
+      document.getElementById('btnFillSample').classList.toggle('hidden', drinks.length > 0);
+    }
+
+    function getMonthDrinks(y, mIndex) {
+      const prefix = `${y}-${String(mIndex + 1).padStart(2, '0')}-`;
+      return drinks.filter(d => d.date && d.date.startsWith(prefix));
+    }
+
+    function renderStats() {
+      document.getElementById('monthLabel').textContent = `${viewYear}年 ${viewMonth + 1}月`;
+      const monthList = getMonthDrinks(viewYear, viewMonth);
+
+      document.getElementById('statCups').textContent = monthList.length;
+
+      const cost = monthList.reduce((sum, d) => sum + (Number(d.price) || 0), 0);
+      document.getElementById('statCost').textContent = Number.isInteger(cost) ? cost : cost.toFixed(1);
+
+      const brandCounts = {};
+      monthList.forEach(d => {
+        const b = (d.brand || '').trim();
+        if (b) brandCounts[b] = (brandCounts[b] || 0) + 1;
+      });
+      let topBrand = '—';
+      let max = 0;
+      Object.entries(brandCounts).forEach(([b, cnt]) => {
+        if (cnt > max) { max = cnt; topBrand = b; }
+      });
+      document.getElementById('statTopBrand').textContent = topBrand;
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(viewYear, viewMonth, 1);
+      let startOffset = firstDay.getDay() - 1; // 周一=0
+      if (startOffset < 0) startOffset = 6;
+
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const todayKey = getTodayKey();
+
+      const byDate = {};
+      drinks.forEach(d => {
+        if (!byDate[d.date]) byDate[d.date] = [];
+        byDate[d.date].push(d);
+      });
+
+      for (let i = 0; i < startOffset; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'cal-cell empty';
+        grid.appendChild(empty);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateKey = formatDateKey(viewYear, viewMonth, day);
+        const dayDrinks = byDate[dateKey] || [];
+        const isToday = dateKey === todayKey;
+
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = `cal-cell${isToday ? ' is-today' : ''}`;
+        cell.onclick = () => {
+          if (dayDrinks.length > 0) {
+            openDayDetail(dateKey);
+          } else {
+            openFormModal(dateKey);
+          }
+        };
+
+        const dayNum = document.createElement('div');
+        dayNum.className = 'cal-day-num';
+        dayNum.innerHTML = `<span>${day}</span>`;
+        cell.appendChild(dayNum);
+
+        if (dayDrinks.length > 0) {
+          const cover = dayDrinks[0];
+          const count = dayDrinks.length;
+          const meta = getCategoryMeta(cover.category);
+
+          const coverContent = cover.photo
+            ? `<img src="${cover.photo}" alt="${escapeHtml(cover.name)}" />`
+            : `<div class="paper-emoji-card" style="background:linear-gradient(135deg,${meta.bg1},${meta.bg2});color:${meta.color};">
+                 <span class="emoji">${meta.emoji}</span>
+                 <span class="mini-name">${escapeHtml(cover.name)}</span>
+               </div>`;
+
+          const stage = document.createElement('div');
+          stage.className = 'thumb-stage';
+          stage.innerHTML = `
+            ${count >= 3 ? '<div class="paper-layer paper-back-2"></div>' : ''}
+            ${count >= 2 ? '<div class="paper-layer paper-back-1"></div>' : ''}
+            <div class="paper-front">${coverContent}</div>
+            ${count >= 2 ? `<span class="count-badge">×${count}</span>` : ''}
+          `;
+          cell.appendChild(stage);
+        }
+
+        grid.appendChild(cell);
+      }
+    }
+
+    // =========================================================================
+    // 7. 渲染：红黑榜 / 筛选列表视图
+    // =========================================================================
+    function renderListFilters() {
+      const brandSel = document.getElementById('filterBrand');
+      const catSel = document.getElementById('filterCategory');
+      const prevBrand = brandSel.value;
+      const prevCat = catSel.value;
+
+      const usedBrands = Array.from(new Set(drinks.map(d => (d.brand || '').trim()).filter(Boolean))).sort();
+      brandSel.innerHTML = '<option value="">全部品牌</option>' +
+        usedBrands.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+      brandSel.value = usedBrands.includes(prevBrand) ? prevBrand : '';
+
+      catSel.innerHTML = '<option value="">全部品类</option>' +
+        CATEGORIES.map(c => `<option value="${escapeHtml(c.name)}">${c.emoji} ${escapeHtml(c.name)}</option>`).join('');
+      catSel.value = prevCat;
+    }
+
+    function renderRankList() {
+      const container = document.getElementById('rankList');
+      const fBrand = document.getElementById('filterBrand').value;
+      const fCat = document.getElementById('filterCategory').value;
+
+      let filtered = drinks.filter(d => {
+        if (fBrand && (d.brand || '').trim() !== fBrand) return false;
+        if (fCat && d.category !== fCat) return false;
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (listSort === 'rating-desc') {
+          if (b.rating !== a.rating) return Number(b.rating) - Number(a.rating);
+          return (b.date || '').localeCompare(a.date || '');
+        }
+        if (listSort === 'rating-asc') {
+          if (a.rating !== b.rating) return Number(a.rating) - Number(b.rating);
+          return (b.date || '').localeCompare(a.date || '');
+        }
+        if (b.date !== a.date) return (b.date || '').localeCompare(a.date || '');
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="card empty-state">
+            <div class="emoji">🧋</div>
+            <p>${drinks.length === 0 ? '还没有饮品记录，点右下角 + 记下第一杯吧' : '当前筛选条件下没有找到记录'}</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+      filtered.forEach(item => {
+        const card = buildDrinkCard(item, { showDate: true, clickable: true });
+        container.appendChild(card);
+      });
+    }
+
+    function buildDrinkCard(item, opts = {}) {
+      const meta = getCategoryMeta(item.category);
+      const card = document.createElement('div');
+      card.className = `drink-item-card${opts.clickable ? ' clickable' : ''}`;
+
+      const thumbHtml = item.photo
+        ? `<div class="drink-thumb"><img src="${item.photo}" alt="${escapeHtml(item.name)}" /></div>`
+        : `<div class="drink-thumb" style="background:linear-gradient(135deg,${meta.bg1},${meta.bg2});color:${meta.color};display:flex;flex-direction:column;align-items:center;justify-content:center;">
+             <span style="font-size:26px;">${meta.emoji}</span>
+           </div>`;
+
+      const tags = [];
+      if (item.brand) tags.push(`<span class="mini-tag brand">${escapeHtml(item.brand)}</span>`);
+      if (item.category) tags.push(`<span class="mini-tag">${escapeHtml(item.category)}</span>`);
+      if (item.ice) tags.push(`<span class="mini-tag ice">${escapeHtml(item.ice)}</span>`);
+      if (item.sugar) tags.push(`<span class="mini-tag sugar">${escapeHtml(item.sugar)}</span>`);
+
+      const metas = [];
+      if (opts.showDate && item.date) metas.push(`<span>${item.date}</span>`);
+      if (item.price !== '' && item.price !== null && item.price !== undefined) {
+        metas.push(`<span class="price">¥${item.price}</span>`);
+      }
+      if (item.calories !== '' && item.calories !== null && item.calories !== undefined) {
+        metas.push(`<span>${item.calories} kcal</span>`);
+      }
+
+      card.innerHTML = `
+        <div class="drink-row">
+          ${thumbHtml}
+          <div class="drink-info">
+            <div class="drink-head">
+              <div class="drink-name">${escapeHtml(item.name)}</div>
+              <div class="score-pill ${getScoreClass(item.rating)}">${Number(item.rating).toFixed(1)}<span class="max">/10</span></div>
+            </div>
+            <div class="tag-row">${tags.join('')}</div>
+            ${metas.length ? `<div class="drink-meta-line">${metas.join('')}</div>` : ''}
+          </div>
+        </div>
+        ${item.review ? `<div class="drink-review-box">${escapeHtml(item.review)}</div>` : ''}
+        ${opts.showActions ? `
+          <div class="drink-card-actions">
+            <button type="button" class="text-action-btn btn-edit">编辑</button>
+            <button type="button" class="text-action-btn danger btn-del">删除</button>
+          </div>
+        ` : ''}
+      `;
+
+      if (opts.clickable) {
+        card.onclick = () => openDayDetail(item.date);
+      }
+
+      if (opts.showActions) {
+        card.querySelector('.btn-edit').onclick = () => openFormModal(item.date, item);
+        card.querySelector('.btn-del').onclick = () => {
+          openConfirm('删除饮品记录', '删除后无法恢复，确定要删除这杯记录吗？', '删除', async () => {
+            await dbDeleteDrink(item.id);
+            drinks = drinks.filter(d => d.id !== item.id);
+            renderAll();
+            openDayDetail(activeDetailDate);
+            showToast('已删除该条记录');
+          });
+        };
+      }
+
+      return card;
+    }
+
+    // =========================================================================
+    // 8. 当日详情弹窗
+    // =========================================================================
+    function openDayDetail(dateKey) {
+      activeDetailDate = dateKey;
+      const [y, m, d] = dateKey.split('-');
+      document.getElementById('detailDateTitle').textContent = `${y}年${Number(m)}月${Number(d)}日`;
+
+      const dayDrinks = drinks.filter(item => item.date === dateKey);
+      document.getElementById('detailDateSub').textContent =
+        dayDrinks.length > 0 ? `共记录了 ${dayDrinks.length} 杯饮品` : '这一天还没有饮品记录';
+
+      const listEl = document.getElementById('detailList');
+      listEl.innerHTML = '';
+
+      if (dayDrinks.length === 0) {
+        listEl.innerHTML = `
+          <div class="empty-state">
+            <div class="emoji">🥤</div>
+            <p>这一天还是空的，点下方按钮记一杯吧</p>
+          </div>
+        `;
+      } else {
+        dayDrinks.forEach(item => {
+          listEl.appendChild(buildDrinkCard(item, { showActions: true }));
+        });
+      }
+
+      openModal('dayDetailModal');
+    }
+
+    // =========================================================================
+    // 9. 新增 / 编辑表单弹窗
+    // =========================================================================
+    function renderFormChips() {
+      // 品牌标签：自定义品牌排在最前面
+      const brandWrap = document.getElementById('brandChips');
+      const curBrand = document.getElementById('inputBrand').value.trim();
+      const mergedBrands = [
+        ...customBrands.filter(b => !DEFAULT_BRANDS.includes(b)),
+        ...DEFAULT_BRANDS
+      ];
+      brandWrap.innerHTML = '';
+      mergedBrands.forEach(b => {
+        const isCustom = customBrands.includes(b) && !DEFAULT_BRANDS.includes(b);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `chip${isCustom ? ' custom-brand' : ''}${curBrand === b ? ' active' : ''}`;
+        btn.textContent = b;
+        btn.onclick = () => {
+          document.getElementById('inputBrand').value = b;
+          renderFormChips();
+        };
+        brandWrap.appendChild(btn);
+      });
+
+      // 品类标签
+      const catWrap = document.getElementById('categoryChips');
+      catWrap.innerHTML = '';
+      CATEGORIES.forEach(c => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `chip${formState.category === c.name ? ' active' : ''}`;
+        btn.textContent = `${c.emoji} ${c.name}`;
+        btn.onclick = () => {
+          formState.category = c.name;
+          renderFormChips();
+        };
+        catWrap.appendChild(btn);
+      });
+
+      // 冰度标签（再次点击取消）
+      const iceWrap = document.getElementById('iceChips');
+      iceWrap.innerHTML = '';
+      ICE_OPTIONS.forEach(opt => {
+        const active = formState.ice === opt;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `chip${active ? ' active' : ''}`;
+        btn.textContent = opt;
+        btn.onclick = () => {
+          formState.ice = active ? '' : opt;
+          renderFormChips();
+        };
+        iceWrap.appendChild(btn);
+      });
+
+      // 甜度标签（再次点击取消）
+      const sugarWrap = document.getElementById('sugarChips');
+      sugarWrap.innerHTML = '';
+      SUGAR_OPTIONS.forEach(opt => {
+        const active = formState.sugar === opt;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `chip${active ? ' active' : ''}`;
+        btn.textContent = opt;
+        btn.onclick = () => {
+          formState.sugar = active ? '' : opt;
+          renderFormChips();
+        };
+        sugarWrap.appendChild(btn);
+      });
+    }
+
+    function setExtraExpanded(expanded) {
+      const content = document.getElementById('extraFields');
+      const arrow = document.getElementById('extraArrow');
+      content.classList.toggle('open', expanded);
+      arrow.style.transform = expanded ? 'rotate(180deg)' : 'rotate(0deg)';
+    }
+
+    function updatePhotoUI() {
+      const img = document.getElementById('photoPreview');
+      const ph = document.getElementById('photoPlaceholder');
+      const clearBtn = document.getElementById('btnClearPhoto');
+      if (formState.photo) {
+        img.src = formState.photo;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+        clearBtn.classList.remove('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    function updateRatingUI(val) {
+      document.getElementById('ratingVal').textContent = Number(val).toFixed(1);
+      document.getElementById('ratingDesc').textContent = getRatingDesc(val);
+    }
+
+    function openFormModal(defaultDate, editItem = null) {
+      document.getElementById('drinkForm').reset();
+
+      if (editItem) {
+        document.getElementById('formModalTitle').textContent = '编辑饮品记录';
+        document.getElementById('editDrinkId').value = editItem.id;
+        document.getElementById('inputDate').value = editItem.date;
+        document.getElementById('inputName').value = editItem.name || '';
+        document.getElementById('inputBrand').value = editItem.brand || '';
+        document.getElementById('inputRating').value = editItem.rating ?? 8.5;
+        document.getElementById('inputPrice').value = editItem.price ?? '';
+        document.getElementById('inputCalories').value = editItem.calories ?? '';
+        document.getElementById('inputReview').value = editItem.review || '';
+
+        formState.category = editItem.category || '奶茶/轻乳茶';
+        formState.ice = editItem.ice || '';
+        formState.sugar = editItem.sugar || '';
+        formState.photo = editItem.photo || '';
+
+        const hasExtra = (editItem.price !== '' && editItem.price !== null && editItem.price !== undefined)
+          || (editItem.calories !== '' && editItem.calories !== null && editItem.calories !== undefined)
+          || Boolean(editItem.review);
+        setExtraExpanded(hasExtra);
+      } else {
+        document.getElementById('formModalTitle').textContent = '记录一杯新饮品';
+        document.getElementById('editDrinkId').value = '';
+        document.getElementById('inputDate').value = defaultDate || getTodayKey();
+        document.getElementById('inputRating').value = 8.5;
+
+        formState.category = '奶茶/轻乳茶';
+        formState.ice = '';
+        formState.sugar = '';
+        formState.photo = '';
+        setExtraExpanded(false);
+      }
+
+      updateRatingUI(document.getElementById('inputRating').value);
+      updatePhotoUI();
+      renderFormChips();
+      openModal('formModal');
+    }
+
+    // =========================================================================
+    // 10. 纯原生 Canvas 2D 绘制「月度饮品海报」
+    // =========================================================================
+    function loadImageAsync(src) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+    }
+
+    async function generateMonthlyPoster() {
+      const monthList = getMonthDrinks(viewYear, viewMonth);
+      const W = 750;
+      const pad = 40;
+
+      // 计算日历行数
+      const firstDay = new Date(viewYear, viewMonth, 1);
+      let startOffset = firstDay.getDay() - 1;
+      if (startOffset < 0) startOffset = 6;
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const rows = Math.ceil((startOffset + daysInMonth) / 7);
+
+      const cellGap = 10;
+      const innerW = W - pad * 2 - 40; // 日历卡片内宽
+      const cellSize = Math.floor((innerW - cellGap * 6) / 7);
+      const calCardH = 74 + rows * cellSize + (rows - 1) * cellGap + 24;
+      const H = 370 + calCardH + 72;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+
+      // 背景
+      ctx.fillStyle = '#F7F8FA';
+      ctx.fillRect(0, 0, W, H);
+
+      // 顶部标题
+      ctx.fillStyle = '#4E876A';
+      ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText('DRINK LOG · 月度手账', pad, 62);
+
+      ctx.fillStyle = '#1F2937';
+      ctx.font = 'bold 38px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(`${viewYear}年${viewMonth + 1}月 饮品日历`, pad, 112);
+
+      // 统计卡片
+      const statY = 142;
+      const statH = 196;
+      ctx.fillStyle = '#FFFFFF';
+      drawRoundRect(ctx, pad, statY, W - pad * 2, statH, 26);
+      ctx.fill();
+
+      const totalCups = monthList.length;
+      const totalCost = monthList.reduce((s, d) => s + (Number(d.price) || 0), 0);
+      const brandMap = {};
+      let bestDrink = null;
+      monthList.forEach(d => {
+        const b = (d.brand || '').trim();
+        if (b) brandMap[b] = (brandMap[b] || 0) + 1;
+        if (!bestDrink || Number(d.rating) > Number(bestDrink.rating)) bestDrink = d;
+      });
+      let topBrand = '—';
+      let maxB = 0;
+      Object.entries(brandMap).forEach(([b, c]) => { if (c > maxB) { maxB = c; topBrand = b; } });
+
+      const statItems = [
+        { label: '本月总杯数', val: `${totalCups} 杯` },
+        { label: '本月总花费', val: `¥${Number.isInteger(totalCost) ? totalCost : totalCost.toFixed(1)}` },
+        { label: '最常喝品牌', val: topBrand }
+      ];
+
+      const colW = (W - pad * 2 - 40) / 3;
+      statItems.forEach((st, idx) => {
+        const bx = pad + 20 + idx * colW;
+        ctx.fillStyle = '#F7F8FA';
+        drawRoundRect(ctx, bx + 4, statY + 20, colW - 8, 86, 16);
+        ctx.fill();
+
+        ctx.fillStyle = '#9CA3AF';
+        ctx.font = '500 18px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(st.label, bx + colW / 2, statY + 50);
+
+        ctx.fillStyle = idx === 2 ? '#4E876A' : '#1F2937';
+        ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(st.val.slice(0, 8), bx + colW / 2, statY + 86);
+      });
+
+      // 月度最高分条
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#EDF5F0';
+      drawRoundRect(ctx, pad + 24, statY + 122, W - pad * 2 - 48, 52, 14);
+      ctx.fill();
+      ctx.fillStyle = '#3F7157';
+      ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, sans-serif';
+      const bestText = bestDrink
+        ? `🏆 本月最高分：${bestDrink.brand ? bestDrink.brand + ' · ' : ''}${bestDrink.name} (${Number(bestDrink.rating).toFixed(1)}分)`
+        : '🏆 本月暂无饮品记录，快去喝一杯吧';
+      ctx.fillText(bestText.slice(0, 32), pad + 42, statY + 155);
+
+      // 日历主卡片
+      const calY = statY + statH + 22;
+      ctx.fillStyle = '#FFFFFF';
+      drawRoundRect(ctx, pad, calY, W - pad * 2, calCardH, 26);
+      ctx.fill();
+
+      const weekLabels = ['一', '二', '三', '四', '五', '六', '日'];
+      const gridStartX = pad + 20;
+      ctx.textAlign = 'center';
+      weekLabels.forEach((wl, idx) => {
+        ctx.fillStyle = idx >= 5 ? '#4E876A' : '#9CA3AF';
+        ctx.font = '600 18px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(wl, gridStartX + idx * (cellSize + cellGap) + cellSize / 2, calY + 44);
+      });
+
+      // 按日期分组
+      const byDate = {};
+      monthList.forEach(d => {
+        if (!byDate[d.date]) byDate[d.date] = [];
+        byDate[d.date].push(d);
+      });
+
+      // 绘制每一天
+      const gridStartY = calY + 66;
+      for (let day = 1; day <= daysInMonth; day++) {
+        const idx = startOffset + day - 1;
+        const r = Math.floor(idx / 7);
+        const c = idx % 7;
+        const x = gridStartX + c * (cellSize + cellGap);
+        const y = gridStartY + r * (cellSize + cellGap);
+        const dateKey = formatDateKey(viewYear, viewMonth, day);
+        const dayDrinks = byDate[dateKey] || [];
+
+        ctx.fillStyle = '#F7F8FA';
+        drawRoundRect(ctx, x, y, cellSize, cellSize, 14);
+        ctx.fill();
+
+        if (dayDrinks.length > 0) {
+          const cover = dayDrinks[0];
+          const meta = getCategoryMeta(cover.category);
+
+          ctx.save();
+          drawRoundRect(ctx, x + 4, y + 4, cellSize - 8, cellSize - 8, 11);
+          ctx.clip();
+
+          if (cover.photo) {
+            const img = await loadImageAsync(cover.photo);
+            if (img) {
+              // 居中裁剪绘制
+              const scale = Math.max((cellSize - 8) / img.width, (cellSize - 8) / img.height);
+              const dw = img.width * scale;
+              const dh = img.height * scale;
+              ctx.drawImage(img, x + 4 + (cellSize - 8 - dw) / 2, y + 4 + (cellSize - 8 - dh) / 2, dw, dh);
+            }
+          } else {
+            const g = ctx.createLinearGradient(x, y, x + cellSize, y + cellSize);
+            g.addColorStop(0, meta.bg1);
+            g.addColorStop(1, meta.bg2);
+            ctx.fillStyle = g;
+            ctx.fillRect(x + 4, y + 4, cellSize - 8, cellSize - 8);
+            ctx.font = '34px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(meta.emoji, x + cellSize / 2, y + cellSize / 2 + 4);
+            ctx.textBaseline = 'alphabetic';
+          }
+          ctx.restore();
+
+          // 左上角日期半透明胶囊
+          ctx.fillStyle = 'rgba(255,255,255,0.88)';
+          drawRoundRect(ctx, x + 7, y + 7, 26, 20, 7);
+          ctx.fill();
+          ctx.fillStyle = '#374151';
+          ctx.font = 'bold 13px -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(day), x + 20, y + 21);
+
+          // 多杯角标
+          if (dayDrinks.length >= 2) {
+            ctx.fillStyle = '#4E876A';
+            drawRoundRect(ctx, x + cellSize - 32, y + 5, 28, 20, 10);
+            ctx.fill();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.fillText(`×${dayDrinks.length}`, x + cellSize - 18, y + 19);
+          }
+        } else {
+          ctx.fillStyle = '#9CA3AF';
+          ctx.font = '600 16px -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(day), x + cellSize / 2, y + cellSize / 2 + 6);
+        }
+      }
+
+      // 底部水印
+      ctx.fillStyle = '#9CA3AF';
+      ctx.font = '500 16px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Generated by 饮品日历 Drink Log · 记录每一杯好心情', W / 2, H - 28);
+
+      latestPosterDataUrl = canvas.toDataURL('image/png');
+      document.getElementById('posterImg').src = latestPosterDataUrl;
+      openModal('posterModal');
+    }
+
+    // =========================================================================
+    // 11. 备份导出 / 导入 与 示例数据填充
+    // =========================================================================
+    function exportJsonBackup() {
+      const payload = {
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        customBrands,
+        drinks
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `drink-log-backup-${getTodayKey()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      closeModal('backupModal');
+      showToast('已导出 JSON 备份文件');
+    }
+
+    function handleImportFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const importedDrinks = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.drinks) ? parsed.drinks : null);
+          const importedBrands = Array.isArray(parsed.customBrands) ? parsed.customBrands : [];
+
+          if (!importedDrinks) {
+            showToast('备份文件格式不正确');
+            return;
+          }
+
+          openConfirm(
+            '恢复备份数据',
+            `检测到 ${importedDrinks.length} 条饮品记录，导入将覆盖当前本地数据，确定继续吗？`,
+            '确认恢复',
+            async () => {
+              await dbReplaceAllDrinks(importedDrinks);
+              if (importedBrands.length > 0) {
+                customBrands = Array.from(new Set([...importedBrands, ...customBrands]));
+                await dbPutMeta('customBrands', customBrands);
+              }
+              await loadAllData();
+              renderAll();
+              closeModal('backupModal');
+              showToast(`成功恢复 ${importedDrinks.length} 条记录`);
+            }
+          );
+        } catch (err) {
+          showToast('无法解析该 JSON 文件');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    async function fillSampleData() {
+      const y = todayObj.getFullYear();
+      const m = todayObj.getMonth();
+      const dToday = todayObj.getDate();
+      const dOther = dToday > 3 ? dToday - 2 : Math.min(28, dToday + 2);
+
+      const dateToday = formatDateKey(y, m, dToday);
+      const dateOther = formatDateKey(y, m, dOther);
+
+      const samples = [
+        {
+          id: 'sample-' + Date.now() + '-1',
+          date: dateToday,
+          name: '伯牙绝弦',
+          brand: '霸王茶姬',
+          category: '奶茶/轻乳茶',
+          ice: '少冰',
+          sugar: '三分糖',
+          rating: 9.0,
+          price: 16,
+          calories: 210,
+          review: '茉莉茶底非常清爽，三分糖刚刚好不腻！',
+          photo: createSampleImg('#E6F4EA', '#B7DFC5', '🧋', '伯牙绝弦'),
+          createdAt: Date.now()
+        },
+        {
+          id: 'sample-' + Date.now() + '-2',
+          date: dateToday,
+          name: '生椰拿铁',
+          brand: '瑞幸',
+          category: '咖啡',
+          ice: '少冰',
+          sugar: '不另外加糖',
+          rating: 8.5,
+          price: 9.9,
+          calories: 185,
+          review: '早上来一杯椰香浓郁，不另外加糖甜度已经很舒服。',
+          photo: createSampleImg('#F5EFE6', '#DFCBB2', '☕', '生椰拿铁'),
+          createdAt: Date.now() - 1000
+        },
+        {
+          id: 'sample-' + Date.now() + '-3',
+          date: dateOther,
+          name: '多肉葡萄',
+          brand: '喜茶',
+          category: '果茶',
+          ice: '少冰',
+          sugar: '五分糖',
+          rating: 9.5,
+          price: 19,
+          calories: 290,
+          review: '果肉饱满，芝士奶盖和葡萄冰沙绝配。',
+          photo: createSampleImg('#F3E8FF', '#D8B4FE', '🍇', '多肉葡萄'),
+          createdAt: Date.now() - 2000
+        }
+      ];
+
+      for (const s of samples) {
+        await dbPutDrink(s);
+      }
+      await loadAllData();
+      viewYear = y;
+      viewMonth = m;
+      renderAll();
+      showToast('已填入 3 条示例记录');
+    }
+
+    // =========================================================================
+    // 12. 事件绑定与启动
+    // =========================================================================
+    function bindEvents() {
+      // 视图切换
+      document.getElementById('tabCalendar').onclick = () => {
+        currentView = 'calendar';
+        document.getElementById('tabCalendar').classList.add('active');
+        document.getElementById('tabList').classList.remove('active');
+        document.getElementById('calendarView').classList.remove('hidden');
+        document.getElementById('listView').classList.add('hidden');
+      };
+      document.getElementById('tabList').onclick = () => {
+        currentView = 'list';
+        document.getElementById('tabList').classList.add('active');
+        document.getElementById('tabCalendar').classList.remove('active');
+        document.getElementById('listView').classList.remove('hidden');
+        document.getElementById('calendarView').classList.add('hidden');
+        renderRankList();
+      };
+
+      // 月份导航
+      document.getElementById('btnPrevMonth').onclick = () => {
+        viewMonth--;
+        if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+        renderAll();
+      };
+      document.getElementById('btnNextMonth').onclick = () => {
+        viewMonth++;
+        if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+        renderAll();
+      };
+      document.getElementById('btnToday').onclick = () => {
+        viewYear = todayObj.getFullYear();
+        viewMonth = todayObj.getMonth();
+        renderAll();
+        showToast('已回到本月');
+      };
+
+      // 填入示例
+      document.getElementById('btnFillSample').onclick = fillSampleData;
+
+      // 筛选与排序
+      document.getElementById('filterBrand').onchange = renderRankList;
+      document.getElementById('filterCategory').onchange = renderRankList;
+      document.querySelectorAll('.sort-pill').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('.sort-pill').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          listSort = btn.dataset.sort;
+          renderRankList();
+        };
+      });
+
+      // 悬浮加号
+      document.getElementById('fabAdd').onclick = () => openFormModal(getTodayKey());
+
+      // 当日详情弹窗
+      document.getElementById('btnCloseDetail').onclick = () => closeModal('dayDetailModal');
+      document.getElementById('dayDetailModal').onclick = (e) => {
+        if (e.target.id === 'dayDetailModal') closeModal('dayDetailModal');
+      };
+      document.getElementById('btnAddForDay').onclick = () => openFormModal(activeDetailDate);
+
+      // 表单弹窗
+      document.getElementById('btnCloseForm').onclick = () => closeModal('formModal');
+      document.getElementById('formModal').onclick = (e) => {
+        if (e.target.id === 'formModal') closeModal('formModal');
+      };
+
+      // 照片选择与压缩
+      document.getElementById('photoPicker').onclick = () => document.getElementById('photoInput').click();
+      document.getElementById('photoInput').onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          formState.photo = await compressImage(file);
+          updatePhotoUI();
+          showToast('照片已自动压缩');
+        } catch (err) {
+          showToast('图片处理失败，请重试');
+        }
+      };
+      document.getElementById('btnClearPhoto').onclick = () => {
+        formState.photo = '';
+        document.getElementById('photoInput').value = '';
+        updatePhotoUI();
+      };
+
+      // 品牌输入联动
+      document.getElementById('inputBrand').oninput = () => renderFormChips();
+
+      // 评分滑块
+      document.getElementById('inputRating').oninput = (e) => updateRatingUI(e.target.value);
+
+      // 折叠选填栏
+      document.getElementById('btnToggleExtra').onclick = () => {
+        const isOpen = document.getElementById('extraFields').classList.contains('open');
+        setExtraExpanded(!isOpen);
+      };
+
+      // 表单提交
+      document.getElementById('drinkForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('editDrinkId').value;
+        const dateVal = document.getElementById('inputDate').value;
+        const nameVal = document.getElementById('inputName').value.trim();
+        const brandVal = document.getElementById('inputBrand').value.trim();
+
+        if (!dateVal || !nameVal) {
+          showToast('请填写日期和饮品名称');
+          return;
+        }
+
+        const priceRaw = document.getElementById('inputPrice').value;
+        const calRaw = document.getElementById('inputCalories').value;
+
+        const record = {
+          id: editId || ('drink-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+          date: dateVal,
+          name: nameVal,
+          brand: brandVal,
+          category: formState.category,
+          ice: formState.ice,
+          sugar: formState.sugar,
+          rating: Number(document.getElementById('inputRating').value),
+          price: priceRaw === '' ? '' : Number(priceRaw),
+          calories: calRaw === '' ? '' : Number(calRaw),
+          review: document.getElementById('inputReview').value.trim(),
+          photo: formState.photo,
+          createdAt: editId ? (drinks.find(d => d.id === editId)?.createdAt || Date.now()) : Date.now()
+        };
+
+        // 自动记住新品牌到 IndexedDB
+        if (brandVal && !DEFAULT_BRANDS.includes(brandVal) && !customBrands.includes(brandVal)) {
+          customBrands.unshift(brandVal);
+          await dbPutMeta('customBrands', customBrands);
+        }
+
+        await dbPutDrink(record);
+        await loadAllData();
+
+        const [ry, rm] = dateVal.split('-');
+        viewYear = Number(ry);
+        viewMonth = Number(rm) - 1;
+
+        renderAll();
+        closeModal('formModal');
+        showToast(editId ? '修改已保存' : '已记下一杯新饮品');
+
+        if (document.getElementById('dayDetailModal').classList.contains('open')) {
+          openDayDetail(dateVal);
+        }
+      };
+
+      // 备份弹窗
+      document.getElementById('btnBackupMenu').onclick = () => openModal('backupModal');
+      document.getElementById('btnCloseBackup').onclick = () => closeModal('backupModal');
+      document.getElementById('backupModal').onclick = (e) => {
+        if (e.target.id === 'backupModal') closeModal('backupModal');
+      };
+      document.getElementById('btnExportJson').onclick = exportJsonBackup;
+      document.getElementById('btnImportJson').onclick = () => {
+        document.getElementById('importFileInput').value = '';
+        document.getElementById('importFileInput').click();
+      };
+      document.getElementById('importFileInput').onchange = (e) => handleImportFile(e.target.files[0]);
+
+      // 月度海报
+      document.getElementById('btnPoster').onclick = generateMonthlyPoster;
+      document.getElementById('btnClosePoster').onclick = () => closeModal('posterModal');
+      document.getElementById('posterModal').onclick = (e) => {
+        if (e.target.id === 'posterModal') closeModal('posterModal');
+      };
+      document.getElementById('btnDownloadPoster').onclick = () => {
+        if (!latestPosterDataUrl) return;
+        const a = document.createElement('a');
+        a.href = latestPosterDataUrl;
+        a.download = `饮品日历-${viewYear}年${viewMonth + 1}月.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('海报已开始下载');
+      };
+
+      // 自定义确认框
+      document.getElementById('btnConfirmCancel').onclick = () => closeModal('confirmModal');
+      document.getElementById('btnConfirmOk').onclick = async () => {
+        closeModal('confirmModal');
+        if (typeof confirmAction === 'function') {
+          await confirmAction();
+        }
+      };
+    }
+
+    // 启动入口
+    window.onload = async function () {
+      injectAppleTouchIcon();
+      try {
+        await openDatabase();
+        await loadAllData();
+      } catch (e) {
+        console.error('IndexedDB 初始化失败:', e);
+        showToast('本地存储初始化失败，请检查浏览器隐私模式');
+      }
+      bindEvents();
+      renderAll();
+    };
+  </script>
+</body>
+</html>
